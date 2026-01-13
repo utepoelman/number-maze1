@@ -22,6 +22,9 @@
         p.subtitle { color: #666; font-size: 16px; margin: 5px 0; line-height: 1.4; }
         .highlight-num { color: #e03131; font-weight: bold; font-size: 1.1em; }
 
+        /* Print-Only Instruction Class (Hidden by default) */
+        .print-only { display: none; }
+
         /* SELECTION UI */
         .controls-wrapper {
             background: #fff; padding: 15px 25px; border-radius: 50px;
@@ -96,6 +99,9 @@
         .btn-reset { background-color: #868e96; color: white; border-bottom: 4px solid #495057; }
         .btn-reset:hover { background-color: #495057; }
 
+        .btn-print { background-color: #7950f2; color: white; border-bottom: 4px solid #5f3dc4; }
+        .btn-print:hover { background-color: #6741d9; }
+
         .btn-cert { background-color: #40c057; color: white; display: none; border-bottom: 4px solid #2b8a3e; animation: popIn 0.5s; }
         .btn-cert:hover { background-color: #37b24d; }
 
@@ -117,7 +123,82 @@
         /* MODAL */
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; display: none; justify-content: center; align-items: center; backdrop-filter: blur(3px); }
         .modal-content { background: white; padding: 30px; border-radius: 20px; max-width: 400px; width: 90%; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: slideDown 0.3s ease-out; }
+        .print-option-btn { width: 100%; margin: 10px 0; padding: 15px; font-size: 18px; text-align: center; border: 2px solid #eee; border-radius: 10px; background: white; cursor: pointer; transition: 0.2s; }
+        .print-option-btn:hover { background: #f0f2f5; border-color: #ccc; }
+        
         @keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* --- PRINT STYLES --- */
+        @media print {
+            /* Force background colors to print */
+            body, .game-card, #maze-grid, .cell {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+
+            /* Hide the Controls and Buttons */
+            .controls-wrapper, 
+            .control-bar, 
+            #post-game-controls, 
+            .modal-overlay,
+            #status-msg { 
+                display: none !important; 
+            }
+            
+            /* SHOW the Print-Only Instructions */
+            .print-only {
+                display: block !important;
+                font-size: 14px;
+                color: #444;
+                font-style: italic;
+                margin-top: 5px;
+            }
+
+            /* Clean up the page background */
+            body { 
+                background-color: white; 
+                padding: 0; 
+                margin: 0;
+            }
+
+            /* Simplify the Game Card look */
+            .game-card {
+                box-shadow: none;
+                border: 2px solid #333; /* Simple border for worksheets */
+                padding: 10px;
+                max-width: 100%;
+                width: 95%; /* Use almost full width */
+                margin: 0 auto;
+            }
+
+            /* Ensure Subtitle is Visible */
+            .subtitle-container { margin-bottom: 10px; }
+            h1 { font-size: 24px; margin: 5px 0; }
+            p.subtitle { font-size: 14px; }
+
+            /* Ensure Maze Grid looks sharp AND has the grey background */
+            #maze-grid {
+                border-width: 2px;
+                background-color: #e9ecef !important; /* Force light grey background */
+                border-color: #dee2e6;
+                gap: 5px; /* Keep gap so background shows through */
+            }
+            .cell {
+                border: none;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.05); /* Keep soft shadow for depth */
+                background-color: white !important;
+                border-radius: 6px;
+            }
+            
+            /* Remove blue path color for fresh worksheet */
+            .cell.path {
+                background-color: white !important;
+                color: #495057;
+                border: none;
+            }
+            .cell.clickable:hover { background-color: white !important; }
+        }
 
         /* Responsive Tweaks */
         @media (max-width: 600px) {
@@ -128,6 +209,8 @@
     </style>
 </head>
 <body>
+
+    <style id="print-orientation-style"></style>
 
     <h1><img src="Nugget.png" alt="Nugget" class="header-img"> Nugget's Number Maze</h1>
     
@@ -165,6 +248,8 @@
             Move only on squares that are multiples of the number below:
         </p>
         <p class="subtitle">Target: <span id="target-display" class="highlight-num">Multiples of 2</span></p>
+        
+        <p class="subtitle print-only">Rules: Move one square at a time (up, down, left, right). No diagonals!</p>
     </div>
 
     <div class="game-card" id="game-ui">
@@ -185,6 +270,7 @@
 
         <div class="control-bar">
             <button class="btn btn-reset" onclick="initGame()">New Maze</button>
+            <button class="btn btn-print" onclick="printScreenMaze()">🖨️ Print Worksheet</button>
             <button class="btn btn-check" onclick="checkSolution()">Check Path</button>
             <button class="btn btn-cert" id="cert-btn" onclick="openCertModal()">Claim Certificate</button>
         </div>
@@ -278,7 +364,6 @@
                 // Target display updated in initGame
             } else if (currentMode === 'factors') {
                 factorGroup.style.display = 'none';
-                // REMOVED the "Do not go back" instruction here
                 instructions.innerHTML = "Help Nugget find the treat!<br>Move to a number that is a <strong>factor or multiple</strong> of your current square.";
                 targetDisplay.innerText = "Factors & Multiples";
             } else if (currentMode === 'primes') {
@@ -325,7 +410,6 @@
                     } else if (currentMode === 'primes') {
                         fillPrimesMaze(pathIndices);
                     } else if (currentMode === 'factors') {
-                        // This one might fail during fill if logic gets stuck, so we catch errors
                         fillFactorsMaze(pathIndices); 
                     }
                     
@@ -387,7 +471,6 @@
 
         /* --- DATA FILLING LOGIC --- */
         
-        // 1. Multiples Mode
         function fillMultiplesMaze(pathIndices) {
             gridData = new Array(COLS * ROWS).fill(0);
             let pathSet = new Set(pathIndices);
@@ -409,62 +492,39 @@
             }
         }
 
-        // 2. Primes Mode
         function fillPrimesMaze(pathIndices) {
             gridData = new Array(COLS * ROWS).fill(0);
             let pathSet = new Set(pathIndices);
 
             for(let i=0; i<gridData.length; i++) {
                 if(pathSet.has(i)) {
-                    // Correct: Random Prime
                     gridData[i] = PRIMES[Math.floor(Math.random() * PRIMES.length)];
                 } else {
-                    // Incorrect: Random Composite
-                    let val = Math.floor(Math.random() * 100) + 4; // 4 is first composite
-                    while(isPrime(val)) {
-                        val++; // simple increment until composite
-                    }
+                    let val = Math.floor(Math.random() * 100) + 4; 
+                    while(isPrime(val)) { val++; }
                     gridData[i] = val;
                 }
             }
         }
 
-        // 3. Factors & Multiples Mode
         function fillFactorsMaze(pathIndices) {
             gridData = new Array(COLS * ROWS).fill(0);
             let pathSet = new Set(pathIndices);
             
-            // Assign values along the path first
-            // Step 0: Random start (2 to 20)
             gridData[pathIndices[0]] = Math.floor(Math.random() * 19) + 2;
 
             for(let k=1; k<pathIndices.length; k++) {
                 let prevVal = gridData[pathIndices[k-1]];
                 let grandPrevVal = (k > 1) ? gridData[pathIndices[k-2]] : -1;
                 
-                // Find candidates (Factor or Multiple, <= 100)
                 let candidates = [];
-                
-                // Factors
-                for(let f=2; f<=prevVal; f++) {
-                    if(prevVal % f === 0) candidates.push(f);
-                }
-                // Multiples (up to 100)
-                for(let m=prevVal*2; m<=100; m+=prevVal) {
-                    candidates.push(m);
-                }
-
-                // Filter: Cannot be same as grandPrev (no A-B-A loops)
-                // Also prefer not to be same as prev (though factor 1 is not in list usually, if prev=val it's confusing)
+                for(let f=2; f<=prevVal; f++) { if(prevVal % f === 0) candidates.push(f); }
+                for(let m=prevVal*2; m<=100; m+=prevVal) { candidates.push(m); }
                 candidates = candidates.filter(c => c !== grandPrevVal && c !== prevVal);
-
                 if(candidates.length === 0) throw new Error("Stuck generating factors path");
-                
                 gridData[pathIndices[k]] = candidates[Math.floor(Math.random() * candidates.length)];
             }
 
-            // Fill non-path with random noise (1-100)
-            // Note: In this mode, "random" usually works because specific Factor/Multiple requirement is strict
             for(let i=0; i<gridData.length; i++) {
                 if(!pathSet.has(i)) {
                     gridData[i] = Math.floor(Math.random() * 98) + 2;
@@ -532,15 +592,11 @@
         function handleCellClick(idx) {
             if(isSolved) return;
             const lastStep = userPath[userPath.length - 1];
-
-            // Undo
             if(idx === lastStep && userPath.length > 1) {
                 userPath.pop();
                 updatePathVisuals();
                 return;
             }
-
-            // Move
             const neighbors = getNeighbors(lastStep);
             if(neighbors.includes(idx) && !userPath.includes(idx)) {
                 userPath.push(idx);
@@ -556,7 +612,6 @@
             let badStepIndex = -1;
             let errorMsg = "";
 
-            // Check Mode Logic
             if(currentMode === 'multiples') {
                 for(let i=0; i<userPath.length; i++) {
                     if(gridData[userPath[i]] % selectedFactor !== 0) {
@@ -574,14 +629,11 @@
                     }
                 }
             } else if (currentMode === 'factors') {
-                // Must check relationship between i and i-1
                 for(let i=1; i<userPath.length; i++) {
                     let curr = gridData[userPath[i]];
                     let prev = gridData[userPath[i-1]];
-                    
                     let isMult = (curr % prev === 0);
                     let isFact = (prev % curr === 0);
-                    
                     if(!isMult && !isFact) {
                         allCorrect = false; badStepIndex = i;
                         errorMsg = `${curr} is not a factor or multiple of ${prev}.`;
@@ -605,14 +657,10 @@
                 document.getElementById('cert-btn').style.display = 'flex';
                 
             } else {
-                // CHANGED: "Maths" instead of "Math"
                 let msg = reachedEnd ? "Check your maths!" : "Keep going to the treat!";
                 if(!allCorrect) msg = "Oops! " + errorMsg;
-                
                 document.getElementById('status-msg').innerText = msg;
                 document.getElementById('status-msg').style.color = "#c92a2a";
-
-                // Visual feedback
                 for(let i=0; i<userPath.length; i++) {
                     let el = document.getElementById(`cell-${userPath[i]}`);
                     if(badStepIndex === -1 || i < badStepIndex) {
@@ -621,7 +669,6 @@
                         el.classList.add('wrong');
                     }
                 }
-
                 setTimeout(() => {
                     document.getElementById('status-msg').innerText = "";
                     cells.forEach(c => c.classList.remove('correct', 'wrong'));
@@ -637,8 +684,6 @@
             if(!name) { alert("Please enter your name."); return; }
             
             document.getElementById('display-name').innerText = name;
-            
-            // Customize Cert Text based on mode
             let topic = "";
             if(currentMode === 'multiples') topic = `Multiples of ${selectedFactor}`;
             else if(currentMode === 'primes') topic = "Prime Numbers";
@@ -652,10 +697,30 @@
             document.getElementById('game-ui').style.display = 'none';
             document.querySelector('.subtitle-container').style.display = 'none';
             document.querySelector('h1').innerText = "Congratulations!";
-            
             document.getElementById('certificate-view').style.display = 'block';
-            // Show the external button
             document.getElementById('post-game-controls').style.display = 'block';
+        }
+
+        /* --- PRINTING LOGIC --- */
+        function printScreenMaze() {
+            // 1. Force Reset Visuals (Hide the blue path so student gets fresh sheet)
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('path', 'clickable', 'correct', 'wrong'));
+            
+            // 2. Set Orientation based on Grid Shape
+            // If Grid is Wide (COLS > ROWS), we want Landscape paper to fit it big.
+            // If Grid is Tall (ROWS >= COLS), we want Portrait paper.
+            const styleEl = document.getElementById('print-orientation-style');
+            if(COLS > ROWS) {
+                styleEl.innerHTML = '@page { size: landscape; }';
+            } else {
+                styleEl.innerHTML = '@page { size: portrait; }';
+            }
+
+            // 3. Print
+            window.print();
+
+            // 4. Restore Visuals (So user doesn't lose progress on screen)
+            updatePathVisuals();
         }
     </script>
 </body>
